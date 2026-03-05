@@ -1,0 +1,79 @@
+@startuml Data Model
+!theme plain
+skinparam backgroundColor #FEFEFE
+skinparam classAttributeIconSize 0
+
+title NovaOrator — Data Model
+
+class Session {
+  session_id : str
+  format_mode : str
+  transcript : Transcript?
+  scores : Score[]
+  feedback_items : FeedbackItem[]
+  created_at : datetime
+  consent_audio_storage : bool
+  consent_timestamp : datetime?
+}
+
+class FormatMode {
+  name : str
+  code : str
+  category : FormatCategory
+  time_limit_seconds : int
+  rubric_weights : dict[str, float]
+  enabled : bool
+}
+
+enum FormatCategory {
+  Debate
+  Speech (Commentary & Original)
+  Speech (Interpretation)
+}
+
+class Transcript {
+  session_id : str
+  words : TranscriptWord[]
+  full_text : str
+  metadata : dict[str, str]
+}
+
+class TranscriptWord {
+  word : str
+  start_time : float
+  end_time : float
+}
+
+class Score {
+  dimension : RubricDimension
+  value : int (1-10)
+  justification : str
+  improvement : str
+}
+
+class FeedbackItem {
+  timestamp : float
+  excerpt : str
+  suggestion : str
+  rubric_dimension : RubricDimension
+}
+
+enum RubricDimension {
+  Structure
+  Clarity
+  Evidence
+  Delivery
+  Rebuttal Readiness
+}
+
+Session "1" *-- "0..1" Transcript
+Session "1" *-- "0..*" Score
+Session "1" *-- "0..*" FeedbackItem
+Session "1" --> "1" FormatMode : format_mode code
+
+Transcript "1" *-- "0..*" TranscriptWord
+Score --> RubricDimension
+FeedbackItem --> RubricDimension
+FormatMode --> FormatCategory
+
+@enduml

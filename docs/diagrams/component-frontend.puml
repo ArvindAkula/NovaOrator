@@ -1,0 +1,52 @@
+@startuml Frontend Components
+!theme plain
+skinparam componentStyle rectangle
+skinparam backgroundColor #FEFEFE
+
+title NovaOrator — Frontend Component Diagram
+
+package "Next.js Frontend (localhost:3000)" {
+
+  component "page.tsx\n(Home)" as Home #E8D5F5 {
+    note right of Home
+      Main orchestrator component.
+      Manages session state machine:
+      select-format → record → transcribing
+      → transcript-ready → scoring → scored
+      → generating-feedback → complete
+    end note
+  }
+
+  component "FormatSelector" as FS #D5E8F5
+  component "SpeechRecorder" as SR #F5D5D5
+  component "TranscriptView" as TV #D5F5E8
+  component "ScoreCard" as SC #F5F0D5
+  component "FeedbackPanel" as FP #D5F5F0
+  component "AgentChat" as AC #F0D5F5
+
+  Home --> FS : renders
+  Home --> SR : renders (after format selected)
+  Home --> TV : renders (after transcription)
+  Home --> SC : renders (after scoring)
+  Home --> FP : renders (after feedback)
+  Home --> AC : renders (session complete)
+}
+
+package "Shared Types (types/index.ts)" {
+  interface "FormatMode" as FM
+  interface "Transcript" as TR
+  interface "Score" as SCR
+  interface "FeedbackItem" as FBI
+}
+
+FS ..> FM : uses
+TV ..> TR : uses
+SC ..> SCR : uses
+FP ..> FBI : uses
+
+cloud "Backend API" as API
+
+Home --> API : REST (fetch)
+SR --> API : WebSocket\n(live transcription)
+
+@enduml

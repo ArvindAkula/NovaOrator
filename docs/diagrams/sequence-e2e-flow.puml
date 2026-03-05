@@ -1,0 +1,115 @@
+@startuml End-to-End Flow
+!theme plain
+skinparam backgroundColor #FEFEFE
+skinparam sequenceMessageAlign center
+
+title NovaOrator — End-to-End Session Flow
+
+actor "Student" as User
+participant "Frontend\n(Next.js)" as FE
+participant "Backend\n(FastAPI)" as BE
+participant "Amazon S3" as S3
+participant "Amazon\nTranscribe" as AT
+participant "Amazon\nTranscribe\nStreaming" as ATS
+participant "Amazon Bedrock\n(Nova 2 Lite)" as Bedrock
+
+== Step 1: Load Format Modes ==
+
+User -> FE : Open app
+FE -> BE : GET /api/formats
+BE --> FE : FormatMode[] (OO, IX, USX, MX, EXC)
+FE --> User : Display format selector
+
+== Step 2: Select Format & Start Recording ==
+
+User -> FE : Select format (e.g. "OO")
+FE --> User : Show recorder with time limit
+
+User -> FE : Click "Record"
+FE -> FE : getUserMedia() → MediaRecorder
+FE -> FE : AudioContext (16kHz PCM)
+
+== Step 3: Live Transcription (WebSocket) ==
+
+FE -> BE : WS /ws/transcribe (connect)
+BE -> ATS : start_stream_transcription()
+
+loop While recording
+  FE -> BE : Binary PCM audio chunks
+  BE -> ATS : send_audio_event()
+  ATS --> BE : Partial/Final transcript
+  BE --> FE : JSON {type, text}
+  FE --> User : Display live transcript
+end
+
+== Step 4: Stop Recording & Batch Transcription ==
+
+User -> FE : Click "Stop" (or time limit reached)
+FE -> FE : Build audio Blob
+FE -> BE : POST /api/sessions\n{audio, format_mode, consent}
+
+BE -> S3 : PutObject (audio bytes)
+BE -> AT : StartTranscriptionJob
+
+loop Poll until complete
+  BE -> AT : GetTranscriptionJob
+  AT --> BE : Status (IN_PROGRESS / COMPLETED)
+end
+
+AT --> BE : Transcript JSON (words + timestamps)
+BE -> BE : Parse words, compute confidence
+BE -> S3 : DeleteObject (cleanup audio)
+BE -> AT : DeleteTranscriptionJob (cleanup)
+
+alt Confidence < 0.3
+  BE --> FE : Transcript + quality_warning
+else Confidence >= 0.3
+  BE --> FE : Transcript (clean)
+end
+
+FE --> User : Display transcript
+
+== Step 5: Rubric Scoring ==
+
+User -> FE : Click "Score My Speech"
+FE -> BE : POST /api/sessions/:id/score
+
+BE -> BE : Build scoring prompt\n(transcript + rubric weights)
+BE -> Bedrock : invoke_model\n(temperature=0.1)
+Bedrock --> BE : JSON {scores: [...]}
+BE -> BE : Parse & validate 5 scores
+
+BE --> FE : Score[] (dimension, value, justification, improvement)
+FE --> User : Display score cards with progress bars
+
+== Step 6: Feedback Generation ==
+
+User -> FE : Click "Get Feedback"
+FE -> BE : POST /api/sessions/:id/feedback
+
+BE -> BE : Build feedback prompt\n(timestamped transcript + scores)
+BE -> Bedrock : invoke_model\n(temperature=0.3)
+Bedrock --> BE : JSON {feedback: [...]}
+BE -> BE : Parse & validate feedback items
+
+BE --> FE : FeedbackItem[] (timestamp, excerpt, suggestion, dimension)
+FE --> User : Display timestamped feedback cards
+
+== Step 7: Agent Chat ==
+
+User -> FE : Type message, select Judge or Coach
+FE -> BE : POST /api/sessions/:id/agent\n{agent_type, message}
+
+BE -> BE : Build agent payload\n(system prompt + session context)
+BE -> Bedrock : invoke_model\n(temperature=0.4)
+Bedrock --> BE : Agent response text
+
+BE --> FE : AgentResponse {agent_type, response}
+FE --> User : Display agent message in chat
+
+note over User, Bedrock
+  User can switch between Judge and Coach agents freely.
+  Session context (transcript, scores, feedback) is preserved across agent switches.
+end note
+
+@enduml

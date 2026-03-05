@@ -1,0 +1,18 @@
+[project]
+name = "nova-orator-backend"
+version = "0.1.0"
+description = "NovaOrator AI-powered Speech and Debate coaching backend"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "boto3>=1.35.0",
+    "pydantic>=2.10.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "httpx>=0.27.0",
+    "hypothesis>=6.100.0",
+]

@@ -1,0 +1,36 @@
+@startuml Session State Machine
+!theme plain
+skinparam backgroundColor #FEFEFE
+
+title NovaOrator — Frontend Session State Machine
+
+[*] --> select_format
+
+select_format : User picks an NSDA format
+select_format --> record : Format selected
+
+record : Microphone active\nLive transcription streaming
+record --> transcribing : Stop recording / Time limit
+
+transcribing : Audio sent to backend\nS3 upload → Transcribe job
+transcribing --> transcript_ready : Transcript received
+transcribing --> record : Error (retry)
+
+transcript_ready : Transcript displayed\n"Score My Speech" button shown
+transcript_ready --> scoring : User clicks Score
+
+scoring : Backend calls Bedrock\nNova 2 Lite scoring prompt
+scoring --> scored : Scores received
+scoring --> transcript_ready : Error (retry)
+
+scored : Score cards displayed\n"Get Feedback" button shown
+scored --> generating_feedback : User clicks Feedback
+
+generating_feedback : Backend calls Bedrock\nNova 2 Lite feedback prompt
+generating_feedback --> complete : Feedback received
+generating_feedback --> scored : Error (retry)
+
+complete : All results displayed\nAgent Chat available\n"Start New Session" button
+complete --> select_format : New session
+
+@enduml

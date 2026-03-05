@@ -1,0 +1,65 @@
+@startuml Backend Components
+!theme plain
+skinparam componentStyle rectangle
+skinparam backgroundColor #FEFEFE
+
+title NovaOrator — Backend Component Diagram
+
+package "FastAPI Backend (localhost:8000)" {
+
+  package "API Layer (main.py)" {
+    component "GET /api/formats" as EP_Formats #D5E8F5
+    component "POST /api/sessions" as EP_Sessions #D5E8F5
+    component "POST /api/sessions/:id/score" as EP_Score #D5E8F5
+    component "POST /api/sessions/:id/feedback" as EP_Feedback #D5E8F5
+    component "POST /api/sessions/:id/agent" as EP_Agent #D5E8F5
+    component "WS /ws/transcribe" as EP_WS #F5D5D5
+  }
+
+  package "Service Layer" {
+    component "transcription.py\n(Batch Transcription)" as SVC_Trans #D5F5E8
+    component "streaming_transcription.py\n(Live Transcription)" as SVC_Stream #D5F5E8
+    component "scoring.py\n(Rubric Scoring)" as SVC_Score #F5F0D5
+    component "feedback.py\n(Feedback Generation)" as SVC_Feed #D5F5F0
+    component "agents.py\n(Judge & Coach)" as SVC_Agent #F0D5F5
+    component "transcript_serde.py\n(Serialization)" as SVC_Serde #E8E8E8
+  }
+
+  package "Config & Models" {
+    component "formats.py\n(NSDA Format Registry)" as CFG_Fmt #F5E8D5
+    component "schemas.py\n(Pydantic Models)" as MDL_Schema #F5E8D5
+  }
+
+  package "Data Store" {
+    database "sessions_store\n(in-memory dict)" as DB_Sessions
+    database "audio_store\n(in-memory dict)" as DB_Audio
+  }
+
+  EP_Sessions --> SVC_Trans
+  EP_Sessions --> DB_Sessions
+  EP_Sessions --> DB_Audio
+  EP_Score --> SVC_Score
+  EP_Feedback --> SVC_Feed
+  EP_Agent --> SVC_Agent
+  EP_WS --> SVC_Stream
+  EP_Formats --> CFG_Fmt
+
+  SVC_Score --> CFG_Fmt : lookup rubric weights
+  SVC_Trans --> MDL_Schema : Transcript model
+  SVC_Score --> MDL_Schema : Score model
+  SVC_Feed --> MDL_Schema : FeedbackItem model
+}
+
+cloud "Amazon S3" as S3
+cloud "Amazon Transcribe" as Transcribe
+cloud "Amazon Transcribe\nStreaming" as TranscribeStream
+cloud "Amazon Bedrock\n(Nova 2 Lite)" as Bedrock
+
+SVC_Trans --> S3 : upload/delete audio
+SVC_Trans --> Transcribe : start/poll job
+SVC_Stream --> TranscribeStream : stream audio chunks
+SVC_Score --> Bedrock : invoke_model
+SVC_Feed --> Bedrock : invoke_model
+SVC_Agent --> Bedrock : invoke_model
+
+@enduml

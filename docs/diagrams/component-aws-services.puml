@@ -1,0 +1,53 @@
+@startuml AWS Services Integration
+!theme plain
+skinparam componentStyle rectangle
+skinparam backgroundColor #FEFEFE
+
+title NovaOrator — AWS Services Integration
+
+package "NovaOrator Backend" as Backend {
+  component "Transcription\nService" as Trans
+  component "Streaming\nTranscription" as Stream
+  component "Scoring\nService" as Score
+  component "Feedback\nService" as Feed
+  component "Agent\nService" as Agent
+}
+
+cloud "AWS" {
+
+  package "Amazon S3" as S3Pkg {
+    storage "nova-orator-\ntranscribe-temp" as Bucket {
+      file "audio/{session_id}/\n{uuid}.webm" as AudioFile
+    }
+  }
+
+  package "Amazon Transcribe" as TransPkg {
+    component "Batch\nTranscription\nJob" as BatchJob
+    component "Streaming\nTranscription\nSession" as StreamJob
+  }
+
+  package "Amazon Bedrock" as BedrockPkg {
+    component "Nova 2 Lite\n(invoke_model)" as NovaPro
+
+    note bottom of NovaPro
+      Same model, three use cases:
+      • Scoring (temp=0.1, 1024 tokens)
+      • Feedback (temp=0.3, 2048 tokens)
+      • Agents (temp=0.4, 2048 tokens)
+    end note
+  }
+}
+
+Trans --> Bucket : 1. PutObject\n(upload audio)
+Trans --> BatchJob : 2. StartTranscriptionJob\n(media URI → S3)
+BatchJob --> Trans : 3. GetTranscriptionJob\n(poll → result JSON)
+Trans --> Bucket : 4. DeleteObject\n(cleanup)
+
+Stream --> StreamJob : PCM audio chunks\n(16-bit, 16kHz)
+StreamJob --> Stream : Partial/Final\ntranscript events
+
+Score --> NovaPro : Transcript + Rubric\n→ JSON scores
+Feed --> NovaPro : Timestamped transcript\n+ Scores → JSON feedback
+Agent --> NovaPro : System prompt +\nSession context +\nUser message → Response
+
+@enduml
