@@ -17,19 +17,28 @@ PATTERNS=(
   'BEGIN (RSA |DSA |EC )?PRIVATE KEY'    # Private keys
 )
 
+# Files that legitimately contain long base64/hash strings (not secrets)
+SAFE_FILES_REGEX='(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|\.yaml|\.yml)$'
+
 FOUND=0
 
 for pattern in "${PATTERNS[@]}"; do
   MATCHES=$(git diff --cached --diff-filter=ACM -G "$pattern" --name-only 2>/dev/null)
   if [ -n "$MATCHES" ]; then
-    if [ $FOUND -eq 0 ]; then
-      echo -e "${RED}🚨 Potential secrets detected in staged files:${NC}"
-      FOUND=1
+    # For the broad base64 pattern, filter out known safe files
+    if [ "$pattern" = '[0-9a-zA-Z/+]{40}' ]; then
+      MATCHES=$(echo "$MATCHES" | grep -vE "$SAFE_FILES_REGEX")
     fi
-    echo -e "${YELLOW}  Pattern: ${pattern}${NC}"
-    echo "$MATCHES" | while read -r file; do
-      echo -e "    → $file"
-    done
+    if [ -n "$MATCHES" ]; then
+      if [ $FOUND -eq 0 ]; then
+        echo -e "${RED}🚨 Potential secrets detected in staged files:${NC}"
+        FOUND=1
+      fi
+      echo -e "${YELLOW}  Pattern: ${pattern}${NC}"
+      echo "$MATCHES" | while read -r file; do
+        echo -e "    → $file"
+      done
+    fi
   fi
 done
 

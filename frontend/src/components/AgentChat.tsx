@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
 
 type AgentType = "judge" | "coach";
 
@@ -111,7 +112,7 @@ export default function AgentChat({ sessionId, onSendMessage }: AgentChatProps) 
       <div
         id="chat-panel"
         role="tabpanel"
-        className="h-72 overflow-y-auto rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-900"
+        className="h-96 overflow-y-auto rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-900"
         aria-label="Chat messages"
       >
         {messages.length === 0 && (
@@ -138,7 +139,13 @@ export default function AgentChat({ sessionId, onSendMessage }: AgentChatProps) 
                     {AGENT_LABELS[msg.agent_type]}
                   </span>
                 )}
-                <p className={msg.role === "agent" ? "mt-1" : ""}>{msg.content}</p>
+                {msg.role === "user" ? (
+                  <p>{msg.content}</p>
+                ) : (
+                  <div className="mt-1 prose prose-sm prose-zinc max-w-none dark:prose-invert prose-headings:text-base prose-headings:font-semibold prose-headings:mt-3 prose-headings:mb-1 prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5">
+                    <ReactMarkdown>{msg.content}</ReactMarkdown>
+                  </div>
+                )}
               </div>
             </div>
           ))}
